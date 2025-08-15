@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discord Moderation Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body data-stats='{{ stats|tojson|safe }}'>
+    <div class="guild-selector">
+        {% for guild_id, guild_stats in stats.items() %}
+            <div class="guild-icon" data-guild-id="{{ guild_id }}" title="{{ guild_stats.guild_name }}">
+                {% if guild_stats.guild_icon_url %}
+                    <img src="{{ guild_stats.guild_icon_url }}" alt="{{ guild_stats.guild_name }}">
+                {% else %}
+                    {{ guild_stats.guild_name[0] }}
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    <div id="content-wrapper">
+    {% if stats and stats|length > 0 %}
+        {% for guild_id, guild_stats in stats.items() %}
+            <div class="sidebar" id="sidebar-{{ guild_id }}">
+                <div class="sidebar-header">
+                    <i class="fab fa-discord"></i>
+                    <span class="brand-text">Moderation Panel</span>
+                </div>
+                <ul class="nav flex-column sidebar-nav">
+                    <li class="nav-item"><a class="nav-link active" href="#" data-target="members"><i class="fas fa-users-cog nav-icon"></i>Members</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" data-target="roles"><i class="fas fa-tags nav-icon"></i>Roles</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" data-target="announcements"><i class="fas fa-bullhorn nav-icon"></i>Announcements</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" data-target="automod"><i class="fas fa-robot nav-icon"></i>Auto-Mod</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" data-target="features"><i class="fas fa-star nav-icon"></i>Features</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" data-target="logs"><i class="fas fa-file-alt nav-icon"></i>Audit Logs</a></li>
+                </ul>
+            </div>
+
+            <div class="main-content" id="main-content-{{ guild_id }}">
+                <div class="guild-header">
+                    <h2><i class="fas fa-shield-halved me-2"></i>{{ guild_stats.guild_name }}</h2>
+                    <span class="badge bg-primary rounded-pill" id="stats-{{ guild_id }}">
+                        <i class="fas fa-users me-1"></i> {{ guild_stats.member_count }} Members | <i class="fas fa-circle text-success me-1"></i> {{ guild_stats.online_members }} Online
+                    </span>
+                </div>
+
+                <!-- Sections for this guild -->
+                <div id="members-section-{{ guild_id }}" class="content-section active">
+                    <div class="row">
+                        <div class="col-lg-8 mb-4">
+                            <div class="card h-100">
+                                <div class="card-header">Members Management</div>
+                                <div class="card-body">
+                                    <input type="text" class="form-control mb-3 member-search-input" placeholder="Search for a member...">
+                                    <ul class="list-group member-list scrollable-list">
+                                        {% for member in guild_stats.members %}
+                                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                                <a href="#" class="member-link" data-bs-toggle="modal" data-bs-target="#memberModal" data-member-name="{{ member.name }}#{{ member.discriminator }}" data-member-id="{{ member.id }}">
+                                                    {{ member.name }}#{{ member.discriminator }}
+                                                    {% if not member.is_manageable %}<i class="fas fa-lock ms-2 text-warning" title="This member cannot be managed by the bot."></i>{% endif %}
+                                                </a>
+                                                <div class="btn-group">
+                                                    <button class="btn btn-secondary btn-sm warn-btn" data-bs-toggle="modal" data-bs-target="#warnModal" data-member-id="{{ member.id }}" data-member-name="{{ member.name }}#{{ member.discriminator }}" {% if not member.is_manageable %}disabled{% endif %}><i class="fas fa-exclamation-triangle"></i></button>
+                                                    <button class="btn btn-info btn-sm timeout-btn" data-bs-toggle="modal" data-bs-target="#timeoutModal" data-member-id="{{ member.id }}" data-member-name="{{ member.name }}#{{ member.discriminator }}" {% if not member.is_manageable %}disabled{% endif %}><i class="fas fa-clock"></i></button>
+                                                    <button class="btn btn-warning btn-sm kick-btn" data-member-id="{{ member.id }}" {% if not member.is_manageable %}disabled{% endif %}><i class="fas fa-shoe-prints"></i></button>
+                                                    <button class="btn btn-danger btn-sm ban-btn" data-member-id="{{ member.id }}" {% if not member.is_manageable %}disabled{% endif %}><i class="fas fa-gavel"></i></button>
+                                                </div>
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-4 mb-4">
+                            <div class="card h-100">
+                                <div class="card-header">Server Info</div>
+                                <div class="card-body">
+                                    <ul class="list-group" id="server-info-list-{{ guild_id }}">
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Total Members
+                                            <span class="badge bg-primary rounded-pill">{{ guild_stats.member_count }}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Online Members
+                                            <span class="badge bg-success rounded-pill">{{ guild_stats.online_members }}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Roles
+                                            <span class="badge bg-secondary rounded-pill">{{ guild_stats.roles|length }}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Text Channels
+                                            <span class="badge bg-secondary rounded-pill">{{ guild_stats.text_channels|length }}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="roles-section-{{ guild_id }}" class="content-section">
+                    <div class="card">
+                        <div class="card-header">Roles Management (Drag to Reorder)</div>
+                        <div class="card-body">
+                             <ul class="list-group role-list scrollable-list">
+                                {% for role in guild_stats.roles %}
+                                    <li class="list-group-item d-flex justify-content-between align-items-center role-list-item" data-role-id="{{ role.id }}">
+                                        {{ role.name }}
+                                        <button class="btn btn-danger btn-sm delete-role-btn" data-role-id="{{ role.id }}"><i class="fas fa-trash"></i></button>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                            <div class="input-group mt-3">
+                                <input type="text" class="form-control new-role-name" placeholder="New role name">
+                                <button class="btn btn-primary create-role-button"><i class="fas fa-plus"></i> Create</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="announcements-section-{{ guild_id }}" class="content-section">
+                    <div class="card">
+                        <div class="card-header">Send Announcement</div>
+                        <div class="card-body">
+                            <div class="mb-3"><label class="form-label">Channel</label><select class="form-select channel-select">{% for channel in guild_stats.text_channels %}<option value="{{ channel.id }}">#{{ channel.name }}</option>{% endfor %}</select></div>
+                            <div class="mb-3"><label class="form-label">Message</label><textarea class="form-control announcement-message" rows="5" placeholder="Your message..."></textarea></div>
+                            <button class="btn btn-primary send-announcement-button w-100"><i class="fas fa-paper-plane"></i> Send</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="automod-section-{{ guild_id }}" class="content-section">
+                     <div class="card">
+                        <div class="card-header">Auto-Moderation Settings</div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6>Banned Words</h6>
+                                    <ul class="list-group mb-2 scrollable-list banned-words-list"></ul>
+                                    <div class="input-group mb-3"><input type="text" class="form-control new-banned-word" placeholder="Add a new word"><button class="btn btn-secondary add-banned-word-button"><i class="fas fa-plus"></i></button></div>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>Immune Roles</h6>
+                                    <div class="immune-roles-list scrollable-list">
+                                        {% for role in guild_stats.roles %}<div class="form-check"><input class="form-check-input" type="checkbox" value="{{ role.id }}" id="immune-role-{{ guild_id }}-{{ role.id }}"><label class="form-check-label" for="immune-role-{{ guild_id }}-{{ role.id }}">{{ role.name }}</label></div>{% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                             <hr>
+                             <h5 class="mt-4"><i class="fas fa-user-slash me-2"></i>Other Management</h5>
+                             <div class="d-grid gap-2 d-md-flex">
+                                 <button class="btn btn-secondary manage-bans-button" data-bs-toggle="modal" data-bs-target="#banManagementModal"><i class="fas fa-list-check"></i> Manage Bans</button>
+                                 <button class="btn btn-secondary all-warnings-button" data-bs-toggle="modal" data-bs-target="#allWarningsModal"><i class="fas fa-exclamation-circle"></i> View Warning Log</button>
+                             </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="features-section-{{ guild_id }}" class="content-section">
+                    <div class="card">
+                        <div class="card-header"><ul class="nav nav-tabs card-header-tabs features-tab" role="tablist"><li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#welcome-tab-pane-{{ guild_id }}" type="button">Welcome & Goodbye</button></li><li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#leveling-tab-pane-{{ guild_id }}" type="button">Leveling System</button></li><li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#autoresponder-tab-pane-{{ guild_id }}" type="button">Auto Responder</button></li><li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#embeds-tab-pane-{{ guild_id }}" type="button">Embed Messages</button></li></ul></div>
+                        <div class="card-body"><div class="tab-content pt-3">
+                            <div class="tab-pane fade show active" id="welcome-tab-pane-{{ guild_id }}" role="tabpanel"><div class="mb-3"><label class="form-label">Channel</label><select class="form-select welcome-setting welcome-channel">{% for channel in guild_stats.text_channels %}<option value="{{ channel.id }}">#{{ channel.name }}</option>{% endfor %}</select></div><div class="mb-3"><label class="form-label">Welcome Message</label><textarea class="form-control welcome-setting welcome-message" rows="2" placeholder="Welcome {member} to {guild}!"></textarea></div><div class="mb-3"><label class="form-label">Goodbye Message</label><textarea class="form-control welcome-setting goodbye-message" rows="2" placeholder="Goodbye {member}!"></textarea></div><div class="form-check form-switch mb-2"><input class="form-check-input welcome-setting welcome-enabled" type="checkbox"><label class="form-check-label">Enable Welcome Messages</label></div><div class="form-check form-switch"><input class="form-check-input welcome-setting goodbye-enabled" type="checkbox"><label class="form-check-label">Enable Goodbye Messages</label></div></div>
+                            <div class="tab-pane fade" id="leveling-tab-pane-{{ guild_id }}" role="tabpanel"><div class="row"><div class="col-md-6"><div class="form-check form-switch mb-2"><input class="form-check-input leveling-setting leveling-enabled" type="checkbox"><label class="form-check-label">Enable Leveling System</label></div><div class="mb-3"><label class="form-label">XP per Message</label><input type="number" class="form-control leveling-setting leveling-xp" value="15"></div><div class="mb-3"><label class="form-label">Cooldown (seconds)</label><input type="number" class="form-control leveling-setting leveling-cooldown" value="60"></div><div class="mb-3"><label class="form-label">XP per Minute in Voice</label><input type="number" class="form-control leveling-setting leveling-xp-voice" value="10"></div></div><div class="col-md-6"><h5>Leaderboard</h5><ul class="list-group scrollable-list leaderboard-list"></ul></div></div></div>
+                            <div class="tab-pane fade" id="autoresponder-tab-pane-{{ guild_id }}" role="tabpanel"><ul class="list-group mb-3 scrollable-list autoresponder-list"></ul><div class="input-group"><input type="text" class="form-control autoresponder-trigger" placeholder="Trigger"><input type="text" class="form-control autoresponder-response" placeholder="Response"><button class="btn btn-primary add-autoresponder-button"><i class="fas fa-plus"></i> Add</button></div></div>
+                            <div class="tab-pane fade" id="embeds-tab-pane-{{ guild_id }}" role="tabpanel"><div class="mb-3"><label class="form-label">Channel</label><select class="form-select embed-channel">{% for channel in guild_stats.text_channels %}<option value="{{ channel.id }}">#{{ channel.name }}</option>{% endfor %}</select></div><div class="mb-3"><label class="form-label">Embed JSON</label><textarea class="form-control embed-json" rows="8" placeholder='{ "title": "Hello!", "description": "This is an embed.", "color": "#ff0000" }'></textarea></div><button class="btn btn-primary send-embed-button w-100"><i class="fas fa-paper-plane"></i> Send Embed</button></div>
+                        </div></div>
+                    </div>
+                </div>
+                <div id="logs-section-{{ guild_id }}" class="content-section">
+                    <div class="card">
+                        <div class="card-header"><ul class="nav nav-tabs card-header-tabs log-tabs" role="tablist"><li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#log-all-{{ guild_id }}" type="button" data-log-type="all">All</button></li><li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#log-moderation-{{ guild_id }}" type="button" data-log-type="moderation">Moderation</button></li><li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#log-roles-{{ guild_id }}" type="button" data-log-type="roles">Roles</button></li><li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#log-settings-{{ guild_id }}" type="button" data-log-type="settings">Settings</button></li><li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#log-communication-{{ guild_id }}" type="button" data-log-type="communication">Comm</button></li><li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#log-general-{{ guild_id }}" type="button" data-log-type="general">General</button></li></ul></div>
+                        <div class="card-body"><div class="tab-content log-content"><div class="tab-pane fade show active" id="log-all-{{ guild_id }}" role="tabpanel"><ul class="list-group audit-log-list scrollable-list" data-log-type="all"></ul></div><div class="tab-pane fade" id="log-moderation-{{ guild_id }}" role="tabpanel"><ul class="list-group audit-log-list scrollable-list" data-log-type="moderation"></ul></div><div class="tab-pane fade" id="log-roles-{{ guild_id }}" role="tabpanel"><ul class="list-group audit-log-list scrollable-list" data-log-type="roles"></ul></div><div class="tab-pane fade" id="log-settings-{{ guild_id }}" role="tabpanel"><ul class="list-group audit-log-list scrollable-list" data-log-type="settings"></ul></div><div class="tab-pane fade" id="log-communication-{{ guild_id }}" role="tabpanel"><ul class="list-group audit-log-list scrollable-list" data-log-type="communication"></ul></div><div class="tab-pane fade" id="log-general-{{ guild_id }}" role="tabpanel"><ul class="list-group audit-log-list scrollable-list" data-log-type="general"></ul></div></div></div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div class="main-content active" style="margin-left: 0;">
+            <div class="vh-100 d-flex justify-content-center align-items-center">
+                <div class="text-center">
+                    <h5 class="card-title">No Discord Servers Connected</h5>
+                    <p class="text-muted">The Discord bot is not connected to any servers yet, or the bot is not running.</p>
+                    <div class="spinner-border text-primary my-3" role="status"><span class="visually-hidden">Loading...</span></div>
+                    <p class="mt-2"><small class="text-muted">Waiting for bot connection...</small></p>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+    </div>
+
+    <!-- Modals -->
+    <div class="modal fade" id="memberModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="memberModalLabel">Member Details</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="row"><div class="col-md-4 text-center"><img id="memberAvatar" src="" class="rounded-circle mb-3" width="128" height="128"><h5 id="memberName"></h5><p><strong>Joined:</strong> <span id="memberJoinedAt"></span></p></div><div class="col-md-8">
+    <h5>Current Roles</h5>
+    <ul id="member-current-roles">
+        <!-- Roles will be populated by JS -->
+    </ul>
+
+    <div id="role-management-controls">
+        <h5>Add Role</h5>
+        <div class="custom-select-wrapper">
+            <input type="text" id="add-role-search" class="form-control" placeholder="Search for a role to add...">
+            <div id="add-role-list"></div>
+        </div>
+    </div>
+    
+    <hr>
+    <h5><i class="fas fa-history me-2"></i>Warning History</h5>
+    <ul class="list-group" id="memberWarningList" style="max-height: 200px; overflow-y: auto;"></ul>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-primary" id="saveRolesButton">Save Roles</button>
+</div>
+</div>
+</div>
+</div>
+    <div class="modal fade" id="timeoutModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="timeoutModalLabel">Timeout Member</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><p>Set timeout duration for <strong id="timeoutMemberName"></strong>:</p><input type="number" id="timeoutDuration" class="form-control" placeholder="Duration in minutes (e.g., 5)"></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary" id="confirmTimeoutButton">Confirm Timeout</button></div></div></div></div>
+    <div class="modal fade" id="warnModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="warnModalLabel">Warn Member</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><p>Issue a warning to <strong id="warnMemberName"></strong>:</p><textarea id="warnReason" class="form-control" rows="3" placeholder="Reason for the warning..."></textarea></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary" id="confirmWarnButton">Confirm Warning</button></div></div></div></div>
+    <div class="modal fade" id="banManagementModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="banManagementModalLabel">Ban Management</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><ul class="list-group" id="banned-users-list"></ul></div></div></div></div>
+    <div class="modal fade" id="allWarningsModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-xl"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="allWarningsModalLabel">Warning Log</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" style="max-height: 70vh; overflow-y: auto;"><ul class="list-group" id="all-warnings-list"></ul></div></div></div></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <script>
+        const API_TOKEN = "{{ api_token }}";
+        let activeGuildId = null;
+        // Pre-populate cache from data attribute on the body
+        let guildDataCache = JSON.parse(document.body.dataset.stats || '{}');
+
+        function updateGuildView(guildId) {
+            const data = guildDataCache[guildId];
+            if (!data) return;
+
+            // Update header stats
+            const statsBadge = document.getElementById(`stats-${guildId}`);
+            if (statsBadge) {
+                statsBadge.innerHTML = `<i class="fas fa-users me-1"></i> ${data.member_count} Members | <i class="fas fa-circle text-success me-1"></i> ${data.online_members} Online`;
+            }
+
+            // Update Server Info panel
+            const serverInfoList = document.getElementById(`server-info-list-${guildId}`);
+            if (serverInfoList) {
+                serverInfoList.children[0].querySelector('.badge').textContent = data.member_count;
+                serverInfoList.children[1].querySelector('.badge').textContent = data.online_members;
+                serverInfoList.children[2].querySelector('.badge').textContent = data.roles.length;
+                serverInfoList.children[3].querySelector('.badge').textContent = data.text_channels.length;
+            }
+
+            // Update member list
+            const memberList = document.querySelector(`#members-section-${guildId} .member-list`);
+            if (!memberList) return; // Exit if the main element isn't found
+
+            // Update role list if role data is present in the update
+            if (data.roles) {
+                const mainContent = document.getElementById(`main-content-${guildId}`);
+                const roleList = mainContent.querySelector('.role-list');
+                if (roleList) {
+                    // Destroy old Sortable instance if it exists to prevent memory leaks
+                    if (roleList.sortableInstance) {
+                        roleList.sortableInstance.destroy();
+                    }
+                    
+                    roleList.innerHTML = ''; // Clear the list
+                    data.roles.forEach(role => {
+                        const li = document.createElement('li');
+                        li.className = 'list-group-item d-flex justify-content-between align-items-center role-list-item';
+                        li.dataset.roleId = role.id;
+                        li.innerHTML = `
+                            ${role.name}
+                            <button class="btn btn-danger btn-sm delete-role-btn" data-role-id="${role.id}"><i class="fas fa-trash"></i></button>
+                        `;
+                        roleList.appendChild(li);
+                    });
+
+                    // Re-initialize SortableJS on the new list
+                    roleList.sortableInstance = new Sortable(roleList, { 
+                        animation: 150, 
+                        onEnd: (evt) => { 
+                            const roleIds = Array.from(evt.from.children).map(li => li.dataset.roleId); 
+                            fetchApi('/roles/reorder', { method: 'POST', body: JSON.stringify({ guild_id: guildId, role_ids: roleIds }) })
+                                .then(() => loadAuditLog(guildId, 'roles'))
+                                .catch(err => showToast(`Error: ${err.message}`, 'danger')); 
+                        } 
+                    });
+                }
+            }
+
+            const searchInput = document.querySelector(`#members-section-${guildId} .member-search-input`);
+            const searchTerm = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+            memberList.innerHTML = ''; // Clear current list
+            
+            const filteredMembers = data.members.filter(member => {
+                const memberName = member.name.toLowerCase();
+                const memberId = member.id.toString();
+                if (!searchTerm) return true; // Show all if search is empty
+                return memberName.startsWith(searchTerm) || memberId.includes(searchTerm);
+            });
+
+            if (filteredMembers.length === 0) {
+                memberList.innerHTML = '<li class="list-group-item text-muted">No members found.</li>';
+                return;
+            }
+
+            filteredMembers.forEach(member => {
+                const li = document.createElement('li');
+                li.className = 'list-group-item d-flex justify-content-between align-items-center';
+                const manageableIcon = !member.is_manageable ? `<i class="fas fa-lock ms-2 text-warning" title="This member cannot be managed by the bot."></i>` : '';
+                const disabledAttr = !member.is_manageable ? 'disabled' : '';
+
+                li.innerHTML = `
+                    <a href="#" class="member-link" data-bs-toggle="modal" data-bs-target="#memberModal" data-member-name="${member.name}#${member.discriminator}" data-member-id="${member.id}">
+                        ${member.name}#${member.discriminator}
+                        ${manageableIcon}
+                    </a>
+                    <div class="btn-group">
+                        <button class="btn btn-secondary btn-sm warn-btn" data-bs-toggle="modal" data-bs-target="#warnModal" data-member-id="${member.id}" data-member-name="${member.name}#${member.discriminator}" ${disabledAttr}><i class="fas fa-exclamation-triangle"></i></button>
+                        <button class="btn btn-info btn-sm timeout-btn" data-bs-toggle="modal" data-bs-target="#timeoutModal" data-member-id="${member.id}" data-member-name="${member.name}#${member.discriminator}" ${disabledAttr}><i class="fas fa-clock"></i></button>
+                        <button class="btn btn-warning btn-sm kick-btn" data-member-id="${member.id}" ${disabledAttr}><i class="fas fa-shoe-prints"></i></button>
+                        <button class="btn btn-danger btn-sm ban-btn" data-member-id="${member.id}" ${disabledAttr}><i class="fas fa-gavel"></i></button>
+                    </div>
+                `;
+                memberList.appendChild(li);
+            });
+        }
+
+        async function fetchApi(endpoint, options = {}) {
+            const defaultOptions = { headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${API_TOKEN}`, 'Cache-Control': 'no-cache' } };
+            const response = await fetch(endpoint, { ...defaultOptions, ...options });
+            if (response.status === 204 || response.headers.get('content-length') === '0') return null;
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `Request failed with status ${response.status}`);
+            return data;
+        }
+
+        function showToast(message, type = 'success') { alert(message); }
+
+        function getMemberDetails(guildId, memberId) {
+            const memberModal = document.getElementById('memberModal');
+            memberModal.dataset.guildId = guildId;
+            memberModal.dataset.memberId = memberId;
+
+            Promise.all([
+                fetchApi(`/member/${guildId}/${memberId}`),
+                fetchApi(`/warnings/${guildId}/${memberId}`)
+            ]).then(([details, warnings]) => {
+                // Safely update elements that exist
+                const memberNameEl = document.getElementById('memberName');
+                const memberAvatarEl = document.getElementById('memberAvatar');
+                const memberJoinedAtEl = document.getElementById('memberJoinedAt');
+
+                if (memberNameEl) memberNameEl.textContent = `${details.name}#${details.discriminator}`;
+                if (memberAvatarEl) memberAvatarEl.src = details.avatar_url;
+                if (memberJoinedAtEl) memberJoinedAtEl.textContent = details.joined_at ? new Date(details.joined_at).toLocaleDateString() : 'N/A';
+
+                const roleControls = document.getElementById('role-management-controls');
+                const saveRolesButton = document.getElementById('saveRolesButton');
+
+                if (details.is_manageable) {
+                    roleControls.style.display = 'block';
+                    saveRolesButton.style.display = 'block';
+                    setupRoleManagement(details.all_roles, details.member_role_ids);
+                } else {
+                    roleControls.style.display = 'none';
+                    saveRolesButton.style.display = 'none';
+                    const currentRolesList = document.getElementById('member-current-roles');
+                    currentRolesList.innerHTML = '';
+                    if (details.roles_display.length > 0) {
+                        details.roles_display.forEach(roleName => {
+                            const li = document.createElement('li');
+                            li.textContent = roleName;
+                            // Add a class to distinguish non-interactive roles
+                            li.classList.add('non-interactive'); 
+                            currentRolesList.appendChild(li);
+                        });
+                    } else {
+                        currentRolesList.innerHTML = '<li class="text-muted p-2">This member has no roles.</li>';
+                    }
+                }
+
+                const warningList = document.getElementById('memberWarningList');
+                warningList.innerHTML = '';
+                if (warnings && warnings.length > 0) {
+                    warnings.forEach(warn => {
+                        const timestamp = new Date(warn.timestamp + 'Z');
+                        const item = document.createElement('li');
+                        item.className = 'list-group-item';
+                        item.innerHTML = `<small class="text-muted">${timestamp.toLocaleString()}</small><br><strong>Reason:</strong> ${warn.reason}`;
+                        warningList.appendChild(item);
+                    });
+                } else {
+                    warningList.innerHTML = '<li class="list-group-item text-muted">No warnings found.</li>';
+                }
+            }).catch(error => showToast(`Error fetching member details: ${error.message}`, 'danger'));
+        }
+
+        function handleRoleManagement(guildId, memberId, roles) {
+            fetchApi('/roles', { method: 'POST', body: JSON.stringify({ guild_id: guildId, member_id: memberId, roles: roles }) })
+                .then(data => {
+                    if (data.success) {
+                        showToast('Roles updated successfully');
+                        bootstrap.Modal.getInstance(document.getElementById('memberModal')).hide();
+                        loadAuditLog(guildId, 'roles');
+                    }
+                }).catch(error => showToast(`Error updating roles: ${error.message}`, 'danger'));
+        }
+
+        // --- New Role Management UI Logic ---
+        let allRolesCache = [];
+        let memberRolesCache = [];
+
+        function setupRoleManagement(allRoles, memberRoles) {
+            allRolesCache = allRoles;
+            // Create a mutable copy for manipulation
+            memberRolesCache = [...memberRoles];
+            renderCurrentRoles();
+            setupAddRoleDropdown();
+        }
+
+        function renderCurrentRoles() {
+            const list = document.getElementById('member-current-roles');
+            list.innerHTML = '';
+            const currentRoleObjects = allRolesCache.filter(r => memberRolesCache.includes(r.id));
+            
+            if (currentRoleObjects.length === 0) {
+                list.innerHTML = '<li class="text-muted p-2">This member has no roles.</li>';
+                return;
+            }
+
+            currentRoleObjects.forEach(role => {
+                const li = document.createElement('li');
+                li.dataset.roleId = role.id;
+                li.innerHTML = `<span>${role.name}</span><button class="remove-role-btn" title="Remove Role">&times;</button>`;
+                list.appendChild(li);
+            });
+        }
+
+        function setupAddRoleDropdown(filter = '') {
+            const list = document.getElementById('add-role-list');
+            const availableRoles = allRolesCache.filter(r => !memberRolesCache.includes(r.id) && r.name.toLowerCase().includes(filter.toLowerCase()));
+            list.innerHTML = '';
+
+            if (availableRoles.length === 0) {
+                list.innerHTML = '<div class="no-results">No roles found.</div>';
+                return;
+            }
+
+            availableRoles.forEach(role => {
+                const item = document.createElement('div');
+                item.textContent = role.name;
+                item.dataset.roleId = role.id;
+                list.appendChild(item);
+            });
+        }
+
+        document.getElementById('memberModal').addEventListener('click', function(event) {
+            // Handle role removal from the temporary list
+            if (event.target.classList.contains('remove-role-btn')) {
+                const roleIdToRemove = event.target.parentElement.dataset.roleId;
+                memberRolesCache = memberRolesCache.filter(id => id !== roleIdToRemove);
+                renderCurrentRoles();
+                setupAddRoleDropdown(document.getElementById('add-role-search').value);
+            }
+            // Handle role addition to the temporary list
+            if (event.target.parentElement && event.target.parentElement.id === 'add-role-list') {
+                const roleIdToAdd = event.target.dataset.roleId;
+                if (roleIdToAdd && !memberRolesCache.includes(roleIdToAdd)) {
+                    memberRolesCache.push(roleIdToAdd);
+                    renderCurrentRoles();
+                    document.getElementById('add-role-search').value = '';
+                    document.getElementById('add-role-list').style.display = 'none';
+                }
+            }
+        });
+
+        const searchInput = document.getElementById('add-role-search');
+        const roleListDropdown = document.getElementById('add-role-list');
+
+        searchInput.addEventListener('input', () => setupAddRoleDropdown(searchInput.value));
+        searchInput.addEventListener('focus', () => {
+            setupAddRoleDropdown(searchInput.value);
+            roleListDropdown.style.display = 'block';
+        });
+
+        // Hide dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!searchInput.contains(event.target) && !roleListDropdown.contains(event.target)) {
+                roleListDropdown.style.display = 'none';
+            }
+        });
+
+        function saveAutoModSettings(guildId) {
+            const mainContent = document.getElementById(`main-content-${guildId}`);
+            const bannedWords = Array.from(mainContent.querySelectorAll(`.banned-words-list li`)).map(li => li.dataset.word);
+            const immuneRoles = Array.from(mainContent.querySelectorAll(`.immune-roles-list input:checked`)).map(cb => cb.value);
+            const payload = { guild_id: guildId, banned_words: bannedWords, immune_roles: immuneRoles };
+            fetchApi('/automod/settings', { method: 'POST', body: JSON.stringify(payload) })
+                .then(() => { showToast('Auto-moderation settings saved!'); loadAuditLog(guildId, 'settings'); })
+                .catch(err => showToast(`Error saving settings: ${err.message}`, 'danger'));
+        }
+
+        function loadDataForGuild(guildId) {
+            loadAutoModSettings(guildId);
+            loadAuditLog(guildId, 'all');
+            loadWelcomeSettings(guildId);
+            loadLevelingSettings(guildId);
+            loadAutoResponder(guildId);
+        }
+
+        function loadAutoModSettings(guildId) {
+            const mainContent = document.getElementById(`main-content-${guildId}`);
+            fetchApi(`/automod/settings/${guildId}`).then(settings => {
+                if (!settings) return;
+                const list = mainContent.querySelector(`.banned-words-list`);
+                list.innerHTML = '';
+                if (settings.banned_words) {
+                    settings.banned_words.forEach(word => {
+                        const item = document.createElement('li');
+                        item.className = 'list-group-item d-flex justify-content-between align-items-center';
+                        item.textContent = word;
+                        item.dataset.word = word;
+                        const removeButton = document.createElement('button');
+                        removeButton.className = 'btn btn-danger btn-sm';
+                        removeButton.innerHTML = '<i class="fas fa-times"></i>';
+                        removeButton.onclick = () => { item.remove(); saveAutoModSettings(guildId); };
+                        item.appendChild(removeButton);
+                        list.appendChild(item);
+                    });
+                }
+                const immuneRolesCheckboxes = mainContent.querySelectorAll(`.immune-roles-list input[type="checkbox"]`);
+                immuneRolesCheckboxes.forEach(cb => cb.checked = false);
+                if (settings.immune_roles) {
+                    settings.immune_roles.forEach(roleId => {
+                        const checkbox = mainContent.querySelector(`#immune-role-${guildId}-${roleId}`);
+                        if (checkbox) checkbox.checked = true;
+                    });
+                }
+            }).catch(error => console.error(`Error loading automod settings:`, error));
+        }
+
+        function loadAuditLog(guildId, logType = 'all') {
+            const mainContent = document.getElementById(`main-content-${guildId}`);
+            const list = mainContent.querySelector(`.audit-log-list[data-log-type="${logType}"]`);
+            if (!list) return;
+            fetchApi(`/auditlog/${guildId}/${logType}`).then(logs => {
+                list.innerHTML = '';
+                if (!logs || logs.length === 0) {
+                    list.innerHTML = '<li class="list-group-item text-muted">No log entries found.</li>';
+                    return;
+                }
+                logs.forEach(log => {
+                    const item = document.createElement('li');
+                    item.className = 'list-group-item';
+                    const timestamp = new Date(log.timestamp + 'Z');
+                    item.innerHTML = `<small class="text-muted">${timestamp.toLocaleString()}</small><br><strong>${log.action}:</strong> ${log.details}`;
+                    list.appendChild(item);
+                });
+            }).catch(error => console.error(`Error loading audit log for ${logType}:`, error));
+        }
+        
+        function getBannedUsers(guildId) {
+            const list = document.getElementById('banned-users-list');
+            fetchApi(`/banned/${guildId}`).then(bannedUsers => {
+                list.innerHTML = '';
+                if (bannedUsers.length === 0) { list.innerHTML = '<li class="list-group-item">No banned users found.</li>'; return; }
+                bannedUsers.forEach(user => {
+                    const item = document.createElement('li');
+                    item.className = 'list-group-item d-flex justify-content-between align-items-center';
+                    item.textContent = `${user.name}#${user.discriminator}`;
+                    const unbanButton = document.createElement('button');
+                    unbanButton.className = 'btn btn-success btn-sm unban-btn';
+                    unbanButton.textContent = 'Unban';
+                    unbanButton.dataset.memberId = user.id;
+                    item.appendChild(unbanButton);
+                    list.appendChild(item);
+                });
+            }).catch(error => showToast(`Error fetching banned users: ${error.message}`, 'danger'));
+        }
+
+        function getAllWarnings(guildId) {
+            const list = document.getElementById('all-warnings-list');
+            list.innerHTML = '<li class="list-group-item text-center"><div class="spinner-border spinner-border-sm" role="status"></div></li>';
+            fetchApi(`/warnings/${guildId}`).then(warnings => {
+                list.innerHTML = '';
+                if (warnings.length === 0) { list.innerHTML = '<li class="list-group-item text-muted">No warnings found.</li>'; return; }
+                warnings.forEach(warn => {
+                    const item = document.createElement('li');
+                    item.className = 'list-group-item';
+                    const timestamp = new Date(warn.timestamp + 'Z');
+                    item.innerHTML = `<div><strong>Member:</strong> ${warn.user_name}<small class="text-muted float-end">${timestamp.toLocaleString()}</small></div><div><strong>Reason:</strong> ${warn.reason}</div>`;
+                    list.appendChild(item);
+                });
+            }).catch(error => showToast(`Error fetching all warnings: ${error.message}`, 'danger'));
+        }
+
+        function loadWelcomeSettings(guildId) {
+            const mainContent = document.getElementById(`main-content-${guildId}`);
+            fetchApi(`/welcome/settings/${guildId}`).then(settings => {
+                mainContent.querySelector(`.welcome-channel`).value = settings.channel_id || '';
+                mainContent.querySelector(`.welcome-message`).value = settings.welcome_message || '';
+                mainContent.querySelector(`.goodbye-message`).value = settings.goodbye_message || '';
+                mainContent.querySelector(`.welcome-enabled`).checked = settings.welcome_enabled;
+                mainContent.querySelector(`.goodbye-enabled`).checked = settings.goodbye_enabled;
+            }).catch(err => console.error('Error loading welcome settings:', err));
+        }
+
+        function saveWelcomeSettings(guildId) {
+            const mainContent = document.getElementById(`main-content-${guildId}`);
+            const payload = {
+                guild_id: guildId,
+                channel_id: mainContent.querySelector(`.welcome-channel`).value,
+                welcome_message: mainContent.querySelector(`.welcome-message`).value,
+                goodbye_message: mainContent.querySelector(`.goodbye-message`).value,
+                welcome_enabled: mainContent.querySelector(`.welcome-enabled`).checked,
+                goodbye_enabled: mainContent.querySelector(`.goodbye-enabled`).checked,
+            };
+            fetchApi('/welcome/settings', { method: 'POST', body: JSON.stringify(payload) }).then(() => showToast('Welcome settings saved!')).catch(err => showToast(`Error: ${err.message}`, 'danger'));
+        }
+
+        function loadLevelingSettings(guildId) {
+            const mainContent = document.getElementById(`main-content-${guildId}`);
+            fetchApi(`/leveling/settings/${guildId}`).then(settings => {
+                mainContent.querySelector(`.leveling-enabled`).checked = settings.enabled;
+                mainContent.querySelector(`.leveling-xp`).value = settings.xp_per_message;
+                mainContent.querySelector(`.leveling-cooldown`).value = settings.cooldown_seconds;
+                mainContent.querySelector(`.leveling-xp-voice`).value = settings.xp_per_minute_in_voice;
+            }).catch(err => console.error('Error loading leveling settings:', err));
+            
+            const list = mainContent.querySelector(`.leaderboard-list`);
+            list.innerHTML = '<li>Loading...</li>';
+            fetchApi(`/leveling/leaderboard/${guildId}`).then(leaderboard => {
+                list.innerHTML = '';
+                if (leaderboard.length === 0) { list.innerHTML = '<li class="list-group-item text-muted">Leaderboard is empty.</li>'; return; }
+                leaderboard.forEach(entry => {
+                    const item = document.createElement('li');
+                    item.className = 'list-group-item';
+                    item.textContent = `${entry.user_name} - Level ${entry.level} (${entry.xp} XP)`;
+                    list.appendChild(item);
+                });
+            }).catch(err => list.innerHTML = `<li class="list-group-item text-danger">Error: ${err.message}</li>`);
+        }
+
+        function saveLevelingSettings(guildId) {
+            const mainContent = document.getElementById(`main-content-${guildId}`);
+            const payload = {
+                guild_id: guildId,
+                enabled: mainContent.querySelector(`.leveling-enabled`).checked,
+                xp_per_message: parseInt(mainContent.querySelector(`.leveling-xp`).value),
+                cooldown_seconds: parseInt(mainContent.querySelector(`.leveling-cooldown`).value),
+                xp_per_minute_in_voice: parseInt(mainContent.querySelector(`.leveling-xp-voice`).value),
+            };
+            fetchApi('/leveling/settings', { method: 'POST', body: JSON.stringify(payload) }).then(() => showToast('Leveling settings saved!')).catch(err => showToast(`Error: ${err.message}`, 'danger'));
+        }
+
+        function loadAutoResponder(guildId) {
+            const mainContent = document.getElementById(`main-content-${guildId}`);
+            const list = mainContent.querySelector(`.autoresponder-list`);
+            list.innerHTML = '<li>Loading...</li>';
+            fetchApi(`/autoresponder/${guildId}`).then(responses => {
+                list.innerHTML = '';
+                if (responses.length === 0) { list.innerHTML = '<li class="list-group-item text-muted">No auto-responses set up.</li>'; return; }
+                responses.forEach(item => {
+                    const li = document.createElement('li');
+                    li.className = 'list-group-item d-flex justify-content-between align-items-center';
+                    li.innerHTML = `<strong>${item.trigger}</strong> &rarr; ${item.response}`;
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.className = 'btn btn-danger btn-sm';
+                    deleteBtn.innerHTML = '<i class="fas fa-trash"></i>';
+                    deleteBtn.onclick = () => { if (confirm('Delete this auto-response?')) { fetchApi('/autoresponder', { method: 'DELETE', body: JSON.stringify({ id: item.id, guild_id: guildId, trigger: item.trigger }) }).then(() => { showToast('Response deleted.'); li.remove(); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); } };
+                    li.appendChild(deleteBtn);
+                    list.appendChild(li);
+                });
+            }).catch(err => list.innerHTML = `<li class="list-group-item text-danger">Error: ${err.message}</li>`);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const guildIcons = document.querySelectorAll('.guild-icon');
+            const sidebars = document.querySelectorAll('.sidebar');
+            const mainContents = document.querySelectorAll('.main-content');
+
+            function switchGuild(guildId) {
+                if (activeGuildId === guildId) return;
+                activeGuildId = guildId;
+
+                guildIcons.forEach(icon => icon.classList.toggle('active', icon.dataset.guildId === guildId));
+                sidebars.forEach(sb => sb.classList.toggle('active', sb.id === `sidebar-${guildId}`));
+                mainContents.forEach(mc => mc.classList.toggle('active', mc.id === `main-content-${guildId}`));
+                
+                // Update the view for the newly selected guild with the latest cached data
+                updateGuildView(guildId);
+                loadDataForGuild(guildId);
+            }
+
+            guildIcons.forEach(icon => {
+                icon.addEventListener('click', () => switchGuild(icon.dataset.guildId));
+            });
+
+            if (guildIcons.length > 0) {
+                switchGuild(guildIcons[0].dataset.guildId);
+            }
+
+            document.body.addEventListener('click', event => {
+                if (!activeGuildId) return;
+                const button = event.target.closest('button');
+                const link = event.target.closest('a');
+                const mainContent = document.getElementById(`main-content-${activeGuildId}`);
+
+                if (link && link.classList.contains('member-link')) {
+                    event.preventDefault();
+                    getMemberDetails(activeGuildId, link.dataset.memberId);
+                    return;
+                }
+                if (!button) return;
+
+                if (button.classList.contains('kick-btn')) { if (confirm('Are you sure?')) { fetchApi('/kick', { method: 'POST', body: JSON.stringify({ guild_id: activeGuildId, member_id: button.dataset.memberId }) }).then(() => { showToast('Member kicked.'); loadAuditLog(activeGuildId, 'moderation'); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); } }
+                else if (button.classList.contains('ban-btn')) { if (confirm('Are you sure?')) { fetchApi('/ban', { method: 'POST', body: JSON.stringify({ guild_id: activeGuildId, member_id: button.dataset.memberId }) }).then(() => { showToast('Member banned.'); loadAuditLog(activeGuildId, 'moderation'); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); } }
+                else if (button.classList.contains('warn-btn')) { const m = document.getElementById('warnModal'); m.dataset.memberId = button.dataset.memberId; document.getElementById('warnMemberName').textContent = button.dataset.memberName; document.getElementById('warnReason').value = ''; }
+                else if (button.id === 'confirmWarnButton') { const m = document.getElementById('warnModal'); const r = document.getElementById('warnReason').value; if (r) { fetchApi('/warn', { method: 'POST', body: JSON.stringify({ guild_id: activeGuildId, member_id: m.dataset.memberId, reason: r }) }).then(() => { showToast('Member warned.'); bootstrap.Modal.getInstance(m).hide(); loadAuditLog(activeGuildId, 'moderation'); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); } else { showToast('Reason is required.', 'warning'); } }
+                else if (button.classList.contains('timeout-btn')) { const m = document.getElementById('timeoutModal'); m.dataset.memberId = button.dataset.memberId; document.getElementById('timeoutMemberName').textContent = button.dataset.memberName; }
+                else if (button.id === 'confirmTimeoutButton') { const m = document.getElementById('timeoutModal'); const d = document.getElementById('timeoutDuration').value; if (d) { fetchApi('/timeout', { method: 'POST', body: JSON.stringify({ guild_id: activeGuildId, member_id: m.dataset.memberId, duration: parseInt(d) }) }).then(() => { showToast('Member timed out.'); bootstrap.Modal.getInstance(m).hide(); loadAuditLog(activeGuildId, 'moderation'); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); } }
+                else if (button.classList.contains('unban-btn')) { fetchApi('/unban', { method: 'POST', body: JSON.stringify({ guild_id: activeGuildId, member_id: button.dataset.memberId }) }).then(() => { showToast('Member unbanned.'); button.closest('li').remove(); loadAuditLog(activeGuildId, 'moderation'); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); }
+                else if (button.classList.contains('delete-role-btn')) { if (confirm('Are you sure?')) { fetchApi('/role', { method: 'DELETE', body: JSON.stringify({ guild_id: activeGuildId, role_id: button.dataset.roleId }) }).then(() => { showToast('Role deleted.'); button.closest('li').remove(); loadAuditLog(activeGuildId, 'roles'); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); } }
+                else if (button.classList.contains('create-role-button')) { const i = mainContent.querySelector('.new-role-name'); if (i.value.trim()) { fetchApi('/role', { method: 'POST', body: JSON.stringify({ guild_id: activeGuildId, role_name: i.value.trim() }) }).then(d => { if (d.success) { showToast('Role created!'); i.value = ''; } }).catch(err => showToast(`Error: ${err.message}`, 'danger')); } }
+                else if (button.id === 'saveRolesButton') {
+                    const m = document.getElementById('memberModal');
+                    handleRoleManagement(m.dataset.guildId, m.dataset.memberId, memberRolesCache);
+                }
+                else if (button.classList.contains('send-announcement-button')) { const msg = mainContent.querySelector('.announcement-message').value; if (!msg) return showToast('Message is required.', 'warning'); fetchApi('/announcement', { method: 'POST', body: JSON.stringify({ guild_id: activeGuildId, channel_id: mainContent.querySelector('.channel-select').value, message: msg }) }).then(() => { showToast('Announcement sent!'); mainContent.querySelector('.announcement-message').value = ''; loadAuditLog(activeGuildId, 'communication'); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); }
+                else if (button.classList.contains('add-autoresponder-button')) { const t = mainContent.querySelector('.autoresponder-trigger'); const r = mainContent.querySelector('.autoresponder-response'); if (t.value.trim() && r.value.trim()) { fetchApi('/autoresponder', { method: 'POST', body: JSON.stringify({ guild_id: activeGuildId, trigger: t.value.trim(), response: r.value.trim() }) }).then(() => { showToast('Auto-response added!'); t.value = ''; r.value = ''; loadAutoResponder(activeGuildId); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); } }
+                else if (button.classList.contains('send-embed-button')) { const c = mainContent.querySelector('.embed-channel').value; const j = mainContent.querySelector('.embed-json'); if (!c) { return showToast('Channel is required.', 'warning'); } try { const d = JSON.parse(j.value); fetchApi('/embed', { method: 'POST', body: JSON.stringify({ guild_id: activeGuildId, channel_id: c, embed: d }) }).then(() => { showToast('Embed sent!'); j.value = ''; loadAuditLog(activeGuildId, 'communication'); }).catch(err => showToast(`Error: ${err.message}`, 'danger')); } catch (e) { showToast('Invalid JSON.', 'danger'); } }
+                else if (button.classList.contains('add-banned-word-button')) { const i = mainContent.querySelector('.new-banned-word'); const w = i.value.trim().toLowerCase(); if (w) { const l = mainContent.querySelector('.banned-words-list'); if (Array.from(l.children).some(li => li.dataset.word === w)) { showToast('Word already exists.', 'warning'); i.value = ''; return; } const item = document.createElement('li'); item.className = 'list-group-item d-flex justify-content-between align-items-center'; item.textContent = w; item.dataset.word = w; const rb = document.createElement('button'); rb.className = 'btn btn-danger btn-sm'; rb.innerHTML = '<i class="fas fa-times"></i>'; rb.onclick = () => { item.remove(); saveAutoModSettings(activeGuildId); }; item.appendChild(rb); l.appendChild(item); i.value = ''; saveAutoModSettings(activeGuildId); } }
+                else if (button.classList.contains('manage-bans-button')) { document.getElementById('banManagementModal').dataset.guildId = activeGuildId; getBannedUsers(activeGuildId); }
+                else if (button.classList.contains('all-warnings-button')) { document.getElementById('allWarningsModal').dataset.guildId = activeGuildId; getAllWarnings(activeGuildId); }
+            });
+
+            document.querySelectorAll('.sidebar').forEach(sidebar => {
+                const guildId = sidebar.id.split('-')[1];
+                const mainContent = document.getElementById(`main-content-${guildId}`);
+
+                // Add event listener for the member search input
+                const searchInput = mainContent.querySelector('.member-search-input');
+                if (searchInput) {
+                    searchInput.addEventListener('input', () => updateGuildView(guildId));
+                }
+                
+                sidebar.querySelectorAll('.sidebar-nav .nav-link').forEach(link => {
+                    link.addEventListener('click', e => {
+                        e.preventDefault();
+                        sidebar.querySelectorAll('.sidebar-nav .nav-link').forEach(l => l.classList.remove('active'));
+                        mainContent.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+                        link.classList.add('active');
+                        mainContent.querySelector(`#${link.dataset.target}-section-${guildId}`).classList.add('active');
+                    });
+                });
+
+                mainContent.querySelectorAll('.immune-roles-list input[type="checkbox"]').forEach(checkbox => {
+                    checkbox.addEventListener('change', () => saveAutoModSettings(guildId));
+                });
+
+                // Initial SortableJS initialization
+                const roleListEl = mainContent.querySelector('.role-list');
+                if (roleListEl) {
+                    roleListEl.sortableInstance = new Sortable(roleListEl, { 
+                        animation: 150, 
+                        onEnd: (evt) => { 
+                            const roleIds = Array.from(evt.from.children).map(li => li.dataset.roleId); 
+                            fetchApi('/roles/reorder', { method: 'POST', body: JSON.stringify({ guild_id: guildId, role_ids: roleIds }) })
+                                .then(() => loadAuditLog(guildId, 'roles'))
+                                .catch(err => showToast(`Error: ${err.message}`, 'danger')); 
+                        } 
+                    });
+                }
+                
+                mainContent.querySelectorAll('.log-tabs .nav-link').forEach(tab => {
+                    tab.addEventListener('show.bs.tab', e => loadAuditLog(guildId, e.target.dataset.logType));
+                });
+
+                mainContent.querySelectorAll('.features-tab .nav-link').forEach(tab => {
+                    tab.addEventListener('show.bs.tab', e => {
+                        const targetPaneId = e.target.getAttribute('data-bs-target');
+                        if (targetPaneId.includes('welcome')) loadWelcomeSettings(guildId);
+                        else if (targetPaneId.includes('leveling')) loadLevelingSettings(guildId);
+                        else if (targetPaneId.includes('autoresponder')) loadAutoResponder(guildId);
+                    });
+                });
+
+                mainContent.querySelectorAll('.welcome-setting').forEach(el => el.addEventListener('change', () => saveWelcomeSettings(guildId)));
+                mainContent.querySelectorAll('.leveling-setting').forEach(el => el.addEventListener('change', () => saveLevelingSettings(guildId)));
+            });
+
+            const socket = io();
+            socket.on('connect', () => console.log('Connected to WebSocket server!'));
+            socket.on('stats_update', data => {
+                console.log('Received stats update:', data);
+                const guildId = data.guild_id;
+                
+                // Merge new data with existing cached data
+                if (!guildDataCache[guildId]) guildDataCache[guildId] = {};
+                Object.assign(guildDataCache[guildId], data);
+
+                // Always update the view for the guild that received an update.
+                // If it's the active guild, the user will see the change immediately.
+                // If it's an inactive guild, the data will be updated in the hidden elements,
+                // so it's correct when the user switches to it.
+                updateGuildView(guildId);
+            });
+            socket.on('disconnect', () => console.log('Disconnected from WebSocket server.'));
+        });
+    </script>
+</body>
+</html>
+</final_file_content>
+
+IMPORTANT: For any future changes to this file, use the final_file_content shown above as your reference. This content reflects the current state of the file, including any auto-formatting (e.g., if you used single quotes but the formatter converted them to double quotes). Always base your SEARCH/REPLACE operations on this final version to ensure accuracy.
+
+<environment_details>
+# VSCode Visible Files
+website/templates/index.html
+
+# VSCode Open Tabs
+discord-bot/migration.py
+website/requirements.txt
+start.bat
+discord-bot/requirements.txt
+discord-bot/database.py
+discord-bot/bot.py
+website/app.py
+website/static/style.css
+website/templates/index.html
+
+# Current Time
+8/14/2025, 11:20:20 PM (Europe/Berlin, UTC+2:00)
+
+# Context Window Usage
+266,835 / 1,048.576K tokens used (25%)
+
+# Current Mode
+ACT MODE
+</environment_details>

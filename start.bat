@@ -1,0 +1,6 @@
+@echo off
+echo Starting Discord Bot...
+start "DiscordBot" cmd /k "cd discord-bot && python bot.py"
+
+echo Starting Web Dashboard...
+start "WebApp" cmd /k "cd website && python app.py"

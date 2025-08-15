@@ -1,0 +1,34 @@
+{
+    "333536386382823435": [
+        {
+            "timestamp": "2025-08-07T20:42:58.686388",
+            "action": "Auto-Mod Updated",
+            "details": "Updated banned words and/or immune roles."
+        },
+        {
+            "timestamp": "2025-08-07T20:37:06.429012",
+            "action": "Roles Reordered",
+            "details": "Changed the order of roles."
+        },
+        {
+            "timestamp": "2025-08-07T20:36:43.716055",
+            "action": "Auto-Mod Updated",
+            "details": "Updated banned words and/or immune roles."
+        },
+        {
+            "timestamp": "2025-08-07T20:36:25.503574",
+            "action": "Roles Updated",
+            "details": "Updated roles for member new#5284 (1242050433984237640)."
+        },
+        {
+            "timestamp": "2025-08-07T20:31:18.324235",
+            "action": "Member Timed Out",
+            "details": "Timed out member mo#6237 (1238293841392570469) for 5 minutes."
+        },
+        {
+            "timestamp": "2025-08-07T20:30:49.311665",
+            "action": "Roles Updated",
+            "details": "Updated roles for member 26#6619 (1242234791609237604)."
+        }
+    ]
+}

@@ -1,0 +1,6 @@
+Flask
+python-dotenv
+requests
+Flask-SocketIO
+python-socketio
+gevent-websocket
